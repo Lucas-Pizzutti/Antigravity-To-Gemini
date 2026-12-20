@@ -1,6 +1,6 @@
 # Gemini Video & Image — Plugin + MCP App para Antigravity
 
-Plugin para o **Google Antigravity** que conecta o agente ao app web do **Gemini** (`gemini.google.com`) usando o **navegador padrão Chromium** do computador (Opera, Opera GX, Chrome, Edge, Brave ou Vivaldi) via Chrome DevTools Protocol (CDP), com um **MCP App inline no chat** trazendo status ao vivo, player HTML5 para vídeos e visualizador com zoom/pan para imagens.
+Plugin **comunitário não oficial** para o **Google Antigravity** que conecta o agente ao app web do **Gemini** (`gemini.google.com`) usando o **navegador padrão Chromium** do computador (Opera, Opera GX, Chrome, Edge, Brave ou Vivaldi) via Chrome DevTools Protocol (CDP), com um **MCP App inline no chat** trazendo status ao vivo, player HTML5 para vídeos e visualizador com zoom/pan para imagens.
 
 ## Recursos
 
@@ -24,6 +24,7 @@ Plugin para o **Google Antigravity** que conecta o agente ao app web do **Gemini
 
 ## Pré-requisitos
 
+- **Windows** (detecção automática de navegador e atalho `.bat` testados no Windows 10/11)
 - **Google Antigravity** (Desktop App / IDE / CLI)
 - **[uv](https://docs.astral.sh/uv/)** instalado no `PATH` (Python 3.11+ gerenciado automaticamente pelo `uv`)
 - Um navegador baseado em **Chromium** instalado (Opera, Opera GX, Chrome, Edge, Brave ou Vivaldi)

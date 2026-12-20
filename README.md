@@ -5,8 +5,14 @@ Plugin para o **Google Antigravity** que conecta o agente ao app web do **Gemini
 ## Recursos
 
 - **Comandos slash prontos:**
-  - `/gemini-app-image <prompt>` — gera ou edita imagens via **Criar imagens** no app do Gemini e exibe o resultado em alta resolução no card inline.
+  - `/gemini-app-image <prompt>` — gera ou edita de **1 a 3 imagens por pedido** via **Criar imagens** no app do Gemini e exibe tudo no card inline (com abas `Imagem 1/3`, `2/3`, `3/3` e zoom/pan).
   - `/gemini-app-video <prompt>` — gera vídeos via **Crie vídeos** no app do Gemini, acompanha a renderização e exibe o player HTML5 embutido no chat.
+- **Modelo e nível de raciocínio (esforço) configuráveis:** salve o modelo padrão (`Auto`, `Hélio`, `Neon`, `Carbon`) e o esforço (`Baixo`, `Médio`, `Alto`) via `set_gemini_preferences` ou variáveis de ambiente (`GEMINI_DEFAULT_MODEL`, `GEMINI_DEFAULT_EFFORT`).
+- **Proteções de uso responsável embutidas:**
+  - **Cooldown obrigatório mínimo de 15s** entre cada requisição ao Gemini;
+  - **Limite máximo de 3 imagens por pedido** (geradas em sequência com intervalo de 15s, sem rajadas paralelas);
+  - **1 execução por vez** (*single-flight*) e teto horário humano (`20 imagens/h`, `8 vídeos/h`);
+  - Para imediatamente se o Gemini reportar limite de cota ou necessidade de login.
 - **Navegador padrão automático (`browser="auto"`):** detecta o navegador padrão do Windows pelo registro (`winreg`), abre com um **perfil dedicado e persistente** (sem mexer no seu perfil pessoal) e mantém a janela limpa com 1 aba ativa.
 - **Upload automático de arquivos locais:** permite enviar imagens (`.png`, `.jpg`, `.webp`) ou vídeos (`.mp4`) de referência direto para o compositor do Gemini.
 - **Card inline no chat (MCP App):**
@@ -61,6 +67,9 @@ Plugin para o **Google Antigravity** que conecta o agente ao app web do **Gemini
 | Variável | Padrão | Descrição |
 | --- | --- | --- |
 | `GEMINI_VIDEO_BROWSER` | `auto` | Força um navegador específico (`opera`, `opera_gx`, `chrome`, `edge`, `brave`, `vivaldi`). |
+| `GEMINI_DEFAULT_MODEL` | *(atual)* | Modelo padrão no Gemini (`auto`, `helio`, `neon`, `carbon`). |
+| `GEMINI_DEFAULT_EFFORT` | *(atual)* | Nível de raciocínio padrão (`baixo`, `medio`, `alto`). |
+| `GEMINI_COOLDOWN_SECONDS` | `15` | Cooldown mínimo entre requisições (piso rígido de `15s`). |
 | `GEMINI_VIDEO_CDP_PORT` | `9222` | Porta CDP inicial (com fallback automático para `9222–9226`). |
 | `GEMINI_VIDEO_DATA_DIR` | `${PLUGIN_DATA}` | Pasta onde jobs, mídias e perfil do navegador são salvos. |
 | `GEMINI_VIDEO_APP_HTML` | `ui/card.html` | Caminho alternativo para iterar a UI sem reiniciar o servidor. |

@@ -1,7 +1,7 @@
 {
   "name": "gemini-video",
   "displayName": "Gemini Video & Image",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "author": "Lucas Pizzutti",
   "repository": "https://github.com/Lucas-Pizzutti/Antigravity-To-Gemini",
   "description": "Gera vídeos e imagens operando o app do Gemini pelo navegador padrão do computador (Opera, Chrome, Edge, Brave ou Vivaldi via CDP) com upload automático de arquivos e card inline no chat com status ao vivo, player HTML5 e visualizador de imagens.",

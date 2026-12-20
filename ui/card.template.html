@@ -164,6 +164,33 @@
       50% { opacity: 0.35; transform: scale(0.75); }
     }
 
+    .batch-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      background: var(--gv-bg-subtle);
+      border-bottom: 1px solid var(--gv-border);
+      flex-wrap: wrap;
+    }
+
+    .batch-pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      border: 1px solid var(--gv-border-strong);
+      background: var(--gv-bg);
+      color: var(--gv-text-muted);
+      cursor: pointer;
+    }
+
+    .batch-pill.active {
+      background: linear-gradient(135deg, #4285f4, #7c3aed);
+      color: #fff;
+      border-color: transparent;
+    }
+
     .stage-box {
       position: relative;
       background: radial-gradient(circle at 20% 20%, rgba(66, 133, 244, 0.16), transparent 55%),
@@ -571,6 +598,8 @@
       </div>
     </div>
 
+    <div class="batch-bar hidden" id="batchBar"></div>
+
     <div class="stage-box" id="stageBox">
       <div class="stage-top">
         <div class="stage-message">
@@ -651,6 +680,7 @@ const els = {
   statusBadge: document.getElementById('statusBadge'),
   statusDot: document.getElementById('statusDot'),
   statusText: document.getElementById('statusText'),
+  batchBar: document.getElementById('batchBar'),
   stageBox: document.getElementById('stageBox'),
   stageSpinner: document.getElementById('stageSpinner'),
   stageMessage: document.getElementById('stageMessage'),
@@ -684,6 +714,7 @@ const els = {
 };
 
 let currentJob = null;
+let batchJobs = [];
 let loadedMediaJobId = null;
 let mediaBlobUrl = null;
 let isLoadingMedia = false;
@@ -987,7 +1018,10 @@ function renderJob(job) {
   els.title.textContent = job.title || (isImg ? 'Imagem do Gemini' : 'Vídeo do Gemini');
 
   const originLabel = job.browser_used ? `Gemini (${job.browser_used})` : 'App do Gemini';
-  const metaParts = [originLabel, isImg ? 'Imagem' : 'Vídeo'];
+  const metaParts = [originLabel];
+  if (job.model_used) metaParts.push(job.model_used.charAt(0).toUpperCase() + job.model_used.slice(1));
+  if (job.effort_used) metaParts.push(`Esforço ${job.effort_used}`);
+  metaParts.push(isImg ? 'Imagem' : 'Vídeo');
   if (isImg && job.width && job.height) {
     metaParts.push(`${job.width}×${job.height}`);
   } else if (job.aspect_ratio) {
@@ -1271,10 +1305,38 @@ app.ontoolinput = ({ arguments: args }) => {
   }
 };
 
+function renderBatchBar() {
+  if (!batchJobs || batchJobs.length <= 1) {
+    els.batchBar.classList.add('hidden');
+    els.batchBar.innerHTML = '';
+    return;
+  }
+  els.batchBar.classList.remove('hidden');
+  els.batchBar.innerHTML = '';
+  batchJobs.forEach((bJob, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'batch-pill' + (currentJob && currentJob.job_id === bJob.job_id ? ' active' : '');
+    btn.textContent = `Imagem ${idx + 1}/${batchJobs.length}`;
+    btn.addEventListener('click', () => {
+      renderJob(bJob);
+      renderBatchBar();
+    });
+    els.batchBar.appendChild(btn);
+  });
+}
+
 app.ontoolresult = (result) => {
-  const job = result?.structuredContent?.job;
+  const sc = result?.structuredContent || {};
+  if (Array.isArray(sc.batch_jobs) && sc.batch_jobs.length > 1) {
+    batchJobs = sc.batch_jobs;
+  } else {
+    batchJobs = [];
+  }
+  const job = sc.job;
   if (job) {
     renderJob(job);
+    renderBatchBar();
     if (job.job_id && job.status !== 'ready' && hostCaps?.serverTools) {
       refreshJobFromServer(job.job_id, true);
     }

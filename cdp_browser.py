@@ -78,6 +78,23 @@ DESELECT_TOOL_KEYWORDS: dict[str, tuple[str, ...]] = {
     "image": ("desmarcar a opção de criar imagem", "desmarcar a opção de criar imagens", "deselect create image", "remove create image"),
 }
 
+MODEL_ALIASES: dict[str, tuple[str, ...]] = {
+    "auto": ("auto",),
+    "helio": ("hélio", "helio", "helium"),
+    "neon": ("neon",),
+    "carbon": ("carbon", "carbono"),
+    "fast": ("fast", "rápido", "flash"),
+    "thinking": ("thinking", "raciocínio"),
+    "pro": ("pro",),
+}
+
+EFFORT_ALIASES: dict[str, tuple[str, ...]] = {
+    "baixo": ("baixo", "low"),
+    "medio": ("médio", "medio", "medium"),
+    "alto": ("alto", "high"),
+    "extra": ("extra", "máximo", "max"),
+}
+
 
 def _extract_exe_from_command(command: str) -> Path | None:
     if not command:
@@ -645,6 +662,123 @@ async def inspect_browser_status(
             await browser.close()
 
 
+def _normalize_alias(raw: str, alias_map: dict[str, tuple[str, ...]]) -> tuple[str, tuple[str, ...]]:
+    cleaned = (raw or "").strip().lower()
+    if not cleaned or cleaned in ("current", "atual", "default", "padrao", "padrão"):
+        return "", ()
+    for canonical, variants in alias_map.items():
+        if cleaned == canonical or cleaned in variants:
+            return canonical, variants
+    return cleaned, (cleaned,)
+
+
+async def _open_model_menu(page: Any) -> Any | None:
+    btn = page.locator(
+        'button[aria-label*="Modelo selecionado" i], button[aria-label*="Selected model" i]'
+    ).first
+    if await btn.count() == 0 or not await btn.is_visible():
+        return None
+    await btn.click(timeout=5000)
+    await asyncio.sleep(0.5)
+    return btn
+
+
+async def _select_model_and_effort(
+    page: Any,
+    model: str = "",
+    effort: str = "",
+) -> dict[str, Any]:
+    """Selects the user-chosen Gemini model and thinking effort in the composer dropdown."""
+    m_canon, m_terms = _normalize_alias(model, MODEL_ALIASES)
+    e_canon, e_terms = _normalize_alias(effort, EFFORT_ALIASES)
+    result: dict[str, Any] = {
+        "model_requested": m_canon or None,
+        "effort_requested": e_canon or None,
+        "model_applied": None,
+        "effort_applied": None,
+        "warning": None,
+    }
+    if not m_terms and not e_terms:
+        return result
+
+    # 1. Select model if requested
+    if m_terms:
+        btn = await _open_model_menu(page)
+        if btn is None:
+            result["warning"] = "Seletor de modelo não encontrado nesta tela do Gemini."
+            return result
+
+        items = page.locator('[role="menu"] [role="menuitemradio"], [role="menu"] [role="menuitem"]')
+        count = await items.count()
+        matched = False
+        for i in range(count):
+            item = items.nth(i)
+            try:
+                if not await item.is_visible():
+                    continue
+                txt = (await item.inner_text() or "").strip()
+            except Exception:
+                continue
+            low = txt.lower()
+            if "nível de raciocínio" in low or "thinking level" in low:
+                continue
+            if any(term in low for term in m_terms):
+                if "lock" in low and (await item.get_attribute("role")) != "menuitemradio":
+                    result["warning"] = f"O modelo '{model}' está bloqueado no seu plano atual do Gemini."
+                    matched = True
+                    break
+                if (await item.get_attribute("aria-checked")) != "true":
+                    await item.click(timeout=5000)
+                    await asyncio.sleep(0.5)
+                result["model_applied"] = m_canon
+                matched = True
+                break
+        try:
+            await page.keyboard.press("Escape")
+            await asyncio.sleep(0.25)
+        except Exception:
+            pass
+        if not matched:
+            result["warning"] = f"Modelo '{model}' não encontrado no menu do Gemini."
+
+    # 2. Select thinking effort if requested
+    if e_terms:
+        btn = await _open_model_menu(page)
+        if btn is None:
+            return result
+        effort_trigger = page.locator('[role="menu"] [role="menuitem"]').filter(has_text="Nível de raciocínio").first
+        if await effort_trigger.count() == 0:
+            effort_trigger = page.locator('[role="menu"] [role="menuitem"]').filter(has_text="Thinking level").first
+        if await effort_trigger.count() > 0 and await effort_trigger.is_visible():
+            await effort_trigger.click(timeout=5000)
+            await asyncio.sleep(0.5)
+            radios = page.locator('[role="menu"] [role="menuitemradio"]')
+            rcount = await radios.count()
+            for i in range(rcount):
+                r_item = radios.nth(i)
+                try:
+                    if not await r_item.is_visible():
+                        continue
+                    r_txt = (await r_item.inner_text() or "").strip()
+                except Exception:
+                    continue
+                r_low = r_txt.lower()
+                if any(term in r_low for term in e_terms):
+                    if (await r_item.get_attribute("aria-checked")) != "true":
+                        await r_item.click(timeout=5000)
+                        await asyncio.sleep(0.4)
+                    result["effort_applied"] = e_canon
+                    break
+        try:
+            await page.keyboard.press("Escape")
+            await asyncio.sleep(0.2)
+            await page.keyboard.press("Escape")
+        except Exception:
+            pass
+
+    return result
+
+
 async def _select_media_tool(page: Any, media_type: str) -> dict[str, Any]:
     if await _is_media_tool_already_active(page, media_type):
         return {"selected": True, "quota_limit": False, "label": "já ativo"}
@@ -857,6 +991,8 @@ async def submit_gemini_prompt(
     cdp_port: int = DEFAULT_CDP_PORT,
     data_dir: Path | None = None,
     protected_urls: set[str] | None = None,
+    model: str = "",
+    effort: str = "",
 ) -> dict[str, Any]:
     active_port = resolve_active_cdp_port(data_dir=data_dir, preferred_port=cdp_port)
     version = get_cdp_version(active_port)
@@ -914,6 +1050,9 @@ async def submit_gemini_prompt(
                     }
                 tool_selected = bool(sel_res.get("selected"))
 
+            # 1b. Apply user-selected model & thinking effort if configured
+            model_res = await _select_model_and_effort(page, model=model, effort=effort)
+
             # 2. Upload local file if provided
             file_uploaded = False
             if upload_file is not None:
@@ -951,6 +1090,7 @@ async def submit_gemini_prompt(
                 "video_tool_selected": tool_selected if norm_media == "video" else False,
                 "image_tool_selected": tool_selected if norm_media == "image" else False,
                 "file_uploaded": file_uploaded,
+                "model_selection": model_res,
                 "message": f"Prompt enviado no app do Gemini. Aguarde a geração da {kind_label}.",
             }
         finally:

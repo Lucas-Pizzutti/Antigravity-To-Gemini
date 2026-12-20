@@ -103,6 +103,13 @@ O arquivo `ui/card.html` já vai pré-compilado com o bundle browser de `@modelc
 - Toda a autenticação acontece diretamente na janela oficial do seu navegador, em um diretório de perfil separado e local.
 - O plugin não tenta burlar login, CAPTCHA ou limites de cota do Gemini; caso ocorra limite de uso ou necessidade de login, o status é exibido diretamente no card.
 
+## Aviso importante (Disclaimer)
+
+- Este é um **projeto independente e não oficial**, sem afiliação, patrocínio ou endosso do Google. "Google", "Gemini" e "Antigravity" são marcas registradas de seus respectivos proprietários.
+- O plugin foi criado apenas para **uso pessoal e educacional**, operando a interface web na própria sessão autenticada do usuário e respeitando integralmente os limites da conta.
+- Não utilize esta ferramenta para automação em massa, scraping, uso comercial ou para contornar restrições/cotas do serviço. Para integrações programáticas em produção ou em escala, utilize a **[Gemini API oficial](https://ai.google.dev/)** (Google AI Studio / Vertex AI).
+- O uso é de responsabilidade do usuário e deve respeitar os [Termos de Serviço do Google](https://policies.google.com/terms) e os termos aplicáveis ao Gemini. Por depender da interface web, alterações no site podem exigir ajustes nos seletores.
+
 ## Licença
 
 MIT — consulte [LICENSE](LICENSE).

@@ -1,0 +1,28 @@
+# Python / uv
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Dados locais, mídias geradas e perfis do navegador (nunca commitar!)
+data/
+videos/
+images/
+browser-profile-*/
+jobs.json
+jobs.json.bak
+jobs.json.tmp
+runtime.json
+runtime.json.tmp
+
+# Build / temporários
+ui/ext-apps.bundle.js
+*.log
+*.tmp
+*.bak
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
+Desktop.ini

@@ -1,0 +1,1306 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <title>Gemini Media</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --gv-bg: var(--color-background-primary, #ffffff);
+      --gv-bg-subtle: var(--color-background-secondary, #f6f7f9);
+      --gv-bg-elevated: var(--color-background-tertiary, #eef0f4);
+      --gv-text: var(--color-text-primary, #17191c);
+      --gv-text-muted: var(--color-text-secondary, #5a6270);
+      --gv-text-faint: var(--color-text-tertiary, #828b99);
+      --gv-border: var(--color-border-primary, rgba(128, 134, 146, 0.24));
+      --gv-border-strong: var(--color-border-secondary, rgba(128, 134, 146, 0.38));
+      --gv-accent: var(--color-ring-info, #4285f4);
+      --gv-info-bg: var(--color-background-info, rgba(66, 133, 244, 0.14));
+      --gv-info-text: var(--color-text-info, #2563eb);
+      --gv-success-bg: var(--color-background-success, rgba(16, 185, 129, 0.14));
+      --gv-success-text: var(--color-text-success, #059669);
+      --gv-warning-bg: var(--color-background-warning, rgba(245, 158, 11, 0.16));
+      --gv-warning-text: var(--color-text-warning, #b45309);
+      --gv-danger-bg: var(--color-background-danger, rgba(239, 68, 68, 0.14));
+      --gv-danger-text: var(--color-text-danger, #dc2626);
+      --gv-font: var(--font-sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: transparent;
+      color: var(--gv-text);
+      font-family: var(--gv-font);
+      font-size: 13px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .card {
+      background: var(--gv-bg);
+      border: 1px solid var(--gv-border);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 14px;
+      background: var(--gv-bg-subtle);
+      border-bottom: 1px solid var(--gv-border);
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      flex-shrink: 0;
+      background: linear-gradient(135deg, #4285f4 0%, #8e54e9 55%, #ec4899 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+    }
+
+    .brand-icon.is-image {
+      background: linear-gradient(135deg, #06b6d4 0%, #6366f1 55%, #a855f7 100%);
+    }
+
+    .title-wrap {
+      min-width: 0;
+    }
+
+    .title {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--gv-text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin: 0;
+    }
+
+    .subtitle {
+      font-size: 11px;
+      color: var(--gv-text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+
+    .badge-generating,
+    .badge-queued {
+      background: var(--gv-info-bg);
+      color: var(--gv-info-text);
+    }
+
+    .badge-waiting_login {
+      background: var(--gv-warning-bg);
+      color: var(--gv-warning-text);
+    }
+
+    .badge-ready {
+      background: var(--gv-success-bg);
+      color: var(--gv-success-text);
+    }
+
+    .badge-error {
+      background: var(--gv-danger-bg);
+      color: var(--gv-danger-text);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      flex-shrink: 0;
+    }
+
+    .dot-pulse {
+      animation: gvPulse 1.4s ease-in-out infinite;
+    }
+
+    @keyframes gvPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.75); }
+    }
+
+    .stage-box {
+      position: relative;
+      background: radial-gradient(circle at 20% 20%, rgba(66, 133, 244, 0.16), transparent 55%),
+                  radial-gradient(circle at 82% 80%, rgba(142, 84, 233, 0.16), transparent 55%),
+                  var(--gv-bg-elevated);
+      padding: 22px 18px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .stage-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .stage-message {
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--gv-text);
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .spinner {
+      width: 15px;
+      height: 15px;
+      border: 2px solid var(--gv-border-strong);
+      border-top-color: var(--gv-accent);
+      border-radius: 50%;
+      animation: gvSpin 0.85s linear infinite;
+      flex-shrink: 0;
+    }
+
+    @keyframes gvSpin {
+      to { transform: rotate(360deg); }
+    }
+
+    .timer {
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--gv-text-muted);
+      background: var(--gv-bg);
+      border: 1px solid var(--gv-border);
+      border-radius: 8px;
+      padding: 3px 8px;
+      flex-shrink: 0;
+    }
+
+    .progress-track {
+      height: 5px;
+      width: 100%;
+      border-radius: 999px;
+      background: var(--gv-border);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .progress-bar-indeterminate {
+      position: absolute;
+      inset: 0;
+      width: 42%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #4285f4, #8e54e9, #ec4899);
+      animation: gvSlide 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    }
+
+    .progress-bar-determinate {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #4285f4, #8e54e9, #ec4899);
+      transition: width 0.2s ease;
+    }
+
+    @keyframes gvSlide {
+      0% { transform: translateX(-110%); }
+      100% { transform: translateX(260%); }
+    }
+
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .step {
+      font-size: 11px;
+      color: var(--gv-text-faint);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .step.active {
+      color: var(--gv-text);
+      font-weight: 600;
+    }
+
+    .step.done {
+      color: var(--gv-success-text);
+    }
+
+    .step-num {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 1px solid currentColor;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      flex-shrink: 0;
+    }
+
+    .player-wrap {
+      background: #0b0d12;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 220px;
+      max-height: 520px;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .player-wrap.is-zoomed {
+      cursor: grab;
+    }
+
+    .player-wrap.is-dragging {
+      cursor: grabbing;
+    }
+
+    .player-wrap video {
+      width: 100%;
+      max-height: 440px;
+      display: block;
+      object-fit: contain;
+      background: #000;
+    }
+
+    .player-wrap img {
+      max-width: 100%;
+      max-height: 520px;
+      width: auto;
+      height: auto;
+      display: block;
+      object-fit: contain;
+      cursor: zoom-in;
+      transform-origin: center center;
+      transition: transform 0.14s ease-out;
+      will-change: transform;
+      -webkit-user-drag: none;
+    }
+
+    .player-wrap.is-zoomed img {
+      cursor: grab;
+    }
+
+    .player-wrap.is-dragging img {
+      cursor: grabbing;
+      transition: none;
+    }
+
+    .zoom-toolbar {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 4;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 3px;
+      border-radius: 10px;
+      background: rgba(15, 18, 25, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(8px);
+    }
+
+    .zoom-toolbar button {
+      border: none;
+      background: transparent;
+      color: #f3f4f6;
+      padding: 4px 8px;
+      min-width: 28px;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 7px;
+    }
+
+    .zoom-toolbar button:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    .zoom-hint {
+      position: absolute;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 3;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(15, 18, 25, 0.74);
+      color: rgba(243, 244, 246, 0.9);
+      font-size: 11px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    .player-wrap:hover .zoom-hint.show-hint {
+      opacity: 1;
+    }
+
+    .player-loading {
+      width: 100%;
+      padding: 28px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      color: #d7dce5;
+    }
+
+    .player-loading .progress-track {
+      max-width: 280px;
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    .error-box {
+      margin: 12px 14px 0;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--gv-danger-bg);
+      color: var(--gv-danger-text);
+      font-size: 12.5px;
+      border: 1px solid rgba(239, 68, 68, 0.25);
+      word-break: break-word;
+    }
+
+    .body {
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .prompt-block {
+      background: var(--gv-bg-subtle);
+      border: 1px solid var(--gv-border);
+      border-radius: 10px;
+      padding: 9px 11px;
+    }
+
+    .prompt-label {
+      font-size: 10.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--gv-text-faint);
+      margin-bottom: 3px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .prompt-text {
+      color: var(--gv-text);
+      font-size: 12.5px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin: 0;
+    }
+
+    .prompt-text.clamped {
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .notes {
+      font-size: 12px;
+      color: var(--gv-text-muted);
+      margin: 0;
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 14px;
+      border-top: 1px solid var(--gv-border);
+      background: var(--gv-bg-subtle);
+      flex-wrap: wrap;
+    }
+
+    .action-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    button, .btn-link {
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      border-radius: 8px;
+      border: 1px solid var(--gv-border-strong);
+      background: var(--gv-bg);
+      color: var(--gv-text);
+      padding: 6px 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      transition: background 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+    }
+
+    button:hover:not(:disabled), .btn-link:hover {
+      background: var(--gv-bg-elevated);
+    }
+
+    button:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #4285f4, #7c3aed);
+      color: #ffffff;
+      border-color: transparent;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.06);
+      background: linear-gradient(135deg, #4285f4, #7c3aed);
+    }
+
+    .btn-ghost {
+      border-color: transparent;
+      background: transparent;
+      color: var(--gv-text-muted);
+      padding: 4px 7px;
+      font-size: 11.5px;
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+      background: var(--gv-bg-elevated);
+      color: var(--gv-text);
+    }
+
+    .toast {
+      font-size: 11.5px;
+      color: var(--gv-text-muted);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 460px) {
+      .steps {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="card" id="card">
+    <div class="header">
+      <div class="header-left">
+        <div class="brand-icon" id="brandIcon" aria-hidden="true">
+          <svg id="iconVideo" width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M8 5.14v14l11-7-11-7z"/>
+          </svg>
+          <svg id="iconImage" class="hidden" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="3" ry="3"/>
+            <circle cx="8.5" cy="8.5" r="1.5"/>
+            <path d="M21 15l-5-5L5 21"/>
+          </svg>
+        </div>
+        <div class="title-wrap">
+          <h1 class="title" id="title">Mídia do Gemini</h1>
+          <div class="subtitle" id="subtitle">App do Gemini</div>
+        </div>
+      </div>
+      <div class="header-right">
+        <span class="badge badge-queued" id="statusBadge">
+          <span class="dot dot-pulse" id="statusDot"></span>
+          <span id="statusText">Preparando</span>
+        </span>
+      </div>
+    </div>
+
+    <div class="stage-box" id="stageBox">
+      <div class="stage-top">
+        <div class="stage-message">
+          <span class="spinner" id="stageSpinner"></span>
+          <span id="stageMessage">Iniciando fluxo no app do Gemini...</span>
+        </div>
+        <span class="timer" id="timer">00:00</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-bar-indeterminate"></div>
+      </div>
+      <div class="steps" id="steps">
+        <div class="step active" data-step="1"><span class="step-num">1</span>Abrir Gemini</div>
+        <div class="step" data-step="2"><span class="step-num">2</span>Enviar prompt</div>
+        <div class="step" data-step="3" id="step3Label"><span class="step-num">3</span>Renderizar</div>
+        <div class="step" data-step="4"><span class="step-num">4</span>Pronto</div>
+      </div>
+    </div>
+
+    <div class="player-wrap hidden" id="playerWrap">
+      <div class="zoom-toolbar hidden" id="zoomToolbar">
+        <button type="button" id="zoomOutBtn" title="Diminuir zoom" aria-label="Diminuir zoom">−</button>
+        <button type="button" id="zoomResetBtn" title="Resetar zoom (100%)">100%</button>
+        <button type="button" id="zoomInBtn" title="Aumentar zoom" aria-label="Aumentar zoom">+</button>
+      </div>
+      <div class="zoom-hint hidden" id="zoomHint">Clique para ampliar · Arraste para mover</div>
+      <div class="player-loading" id="playerLoading">
+        <span id="playerLoadingText">Carregando mídia...</span>
+        <div class="progress-track">
+          <div class="progress-bar-determinate" id="playerProgressBar" style="width: 0%"></div>
+        </div>
+        <button type="button" class="hidden" id="retryLoadBtn">Recarregar mídia</button>
+      </div>
+      <video id="videoEl" class="hidden" controls playsinline preload="metadata"></video>
+      <img id="imageEl" class="hidden" alt="Imagem gerada no Gemini" />
+    </div>
+
+    <div class="error-box hidden" id="errorBox"></div>
+
+    <div class="body">
+      <div class="prompt-block">
+        <div class="prompt-label">
+          <span>Prompt</span>
+          <div style="display:flex;gap:4px;align-items:center">
+            <button type="button" class="btn-ghost" id="copyPromptBtn">Copiar</button>
+            <button type="button" class="btn-ghost hidden" id="togglePromptBtn">Ver tudo</button>
+          </div>
+        </div>
+        <p class="prompt-text clamped" id="promptText">Aguardando detalhes do prompt...</p>
+      </div>
+      <p class="notes hidden" id="notesEl"></p>
+    </div>
+
+    <div class="actions">
+      <div class="action-group">
+        <a class="btn-link btn-primary hidden" id="downloadBtn" download="gemini-media">Baixar</a>
+        <button type="button" class="hidden" id="openFileBtn">Abrir arquivo</button>
+        <button type="button" class="hidden" id="refreshBtn">Atualizar status</button>
+        <button type="button" class="hidden" id="variationBtn">Criar variação</button>
+        <button type="button" class="hidden" id="retryBtn">Tentar novamente</button>
+        <button type="button" class="hidden" id="attachCtxBtn">Usar no próximo prompt</button>
+      </div>
+      <span class="toast" id="toast"></span>
+    </div>
+  </div>
+
+  <script type="module">
+/* __EXT_APPS_SDK__ */
+
+const app = new App({ name: 'Gemini Media', version: '1.1.0' });
+
+const els = {
+  brandIcon: document.getElementById('brandIcon'),
+  iconVideo: document.getElementById('iconVideo'),
+  iconImage: document.getElementById('iconImage'),
+  title: document.getElementById('title'),
+  subtitle: document.getElementById('subtitle'),
+  statusBadge: document.getElementById('statusBadge'),
+  statusDot: document.getElementById('statusDot'),
+  statusText: document.getElementById('statusText'),
+  stageBox: document.getElementById('stageBox'),
+  stageSpinner: document.getElementById('stageSpinner'),
+  stageMessage: document.getElementById('stageMessage'),
+  timer: document.getElementById('timer'),
+  steps: document.querySelectorAll('#steps .step'),
+  step3Label: document.getElementById('step3Label'),
+  playerWrap: document.getElementById('playerWrap'),
+  zoomToolbar: document.getElementById('zoomToolbar'),
+  zoomOutBtn: document.getElementById('zoomOutBtn'),
+  zoomResetBtn: document.getElementById('zoomResetBtn'),
+  zoomInBtn: document.getElementById('zoomInBtn'),
+  zoomHint: document.getElementById('zoomHint'),
+  playerLoading: document.getElementById('playerLoading'),
+  playerLoadingText: document.getElementById('playerLoadingText'),
+  playerProgressBar: document.getElementById('playerProgressBar'),
+  retryLoadBtn: document.getElementById('retryLoadBtn'),
+  videoEl: document.getElementById('videoEl'),
+  imageEl: document.getElementById('imageEl'),
+  errorBox: document.getElementById('errorBox'),
+  promptText: document.getElementById('promptText'),
+  copyPromptBtn: document.getElementById('copyPromptBtn'),
+  togglePromptBtn: document.getElementById('togglePromptBtn'),
+  notesEl: document.getElementById('notesEl'),
+  downloadBtn: document.getElementById('downloadBtn'),
+  openFileBtn: document.getElementById('openFileBtn'),
+  refreshBtn: document.getElementById('refreshBtn'),
+  variationBtn: document.getElementById('variationBtn'),
+  retryBtn: document.getElementById('retryBtn'),
+  attachCtxBtn: document.getElementById('attachCtxBtn'),
+  toast: document.getElementById('toast'),
+};
+
+let currentJob = null;
+let loadedMediaJobId = null;
+let mediaBlobUrl = null;
+let isLoadingMedia = false;
+let pollTimer = null;
+let tickTimer = null;
+let promptExpanded = false;
+let hostCaps = {};
+
+// Image zoom & pan state
+let zoomScale = 1;
+let panX = 0;
+let panY = 0;
+let isDragging = false;
+let didDrag = false;
+let dragStartX = 0;
+let dragStartY = 0;
+let dragOriginX = 0;
+let dragOriginY = 0;
+const MIN_ZOOM = 1;
+const MAX_ZOOM = 4;
+
+function clampPan() {
+  if (zoomScale <= 1) {
+    panX = 0;
+    panY = 0;
+    return;
+  }
+  const wrapRect = els.playerWrap.getBoundingClientRect();
+  const baseW = els.imageEl.offsetWidth || wrapRect.width;
+  const baseH = els.imageEl.offsetHeight || wrapRect.height;
+  const maxX = Math.max(0, (baseW * zoomScale - wrapRect.width) / 2 + 40);
+  const maxY = Math.max(0, (baseH * zoomScale - wrapRect.height) / 2 + 40);
+  panX = Math.max(-maxX, Math.min(maxX, panX));
+  panY = Math.max(-maxY, Math.min(maxY, panY));
+}
+
+function applyZoomTransform() {
+  clampPan();
+  els.imageEl.style.transform = `translate(${panX}px, ${panY}px) scale(${zoomScale})`;
+  els.playerWrap.classList.toggle('is-zoomed', zoomScale > 1);
+  els.zoomResetBtn.textContent = `${Math.round(zoomScale * 100)}%`;
+  els.zoomOutBtn.disabled = zoomScale <= MIN_ZOOM;
+  els.zoomInBtn.disabled = zoomScale >= MAX_ZOOM;
+  els.zoomHint.textContent = zoomScale > 1
+    ? 'Arraste para mover · Clique no % para resetar'
+    : 'Clique para ampliar (200%)';
+}
+
+function resetZoom() {
+  zoomScale = 1;
+  panX = 0;
+  panY = 0;
+  applyZoomTransform();
+}
+
+function setZoom(nextScale, focusClientX = null, focusClientY = null) {
+  const clamped = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Number(nextScale.toFixed(2))));
+  if (clamped === 1) {
+    resetZoom();
+    return;
+  }
+  if (focusClientX !== null && focusClientY !== null) {
+    const rect = els.playerWrap.getBoundingClientRect();
+    const cx = focusClientX - (rect.left + rect.width / 2);
+    const cy = focusClientY - (rect.top + rect.height / 2);
+    const ratio = clamped / zoomScale;
+    panX = cx - (cx - panX) * ratio;
+    panY = cy - (cy - panY) * ratio;
+  }
+  zoomScale = clamped;
+  applyZoomTransform();
+}
+
+function isImageJob(job) {
+  return (job?.media_type || 'video') === 'image';
+}
+
+function showToast(msg) {
+  els.toast.textContent = msg || '';
+  if (msg) {
+    setTimeout(() => {
+      if (els.toast.textContent === msg) els.toast.textContent = '';
+    }, 3500);
+  }
+}
+
+function formatBytes(bytes) {
+  if (!bytes || bytes <= 0) return '';
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+}
+
+function formatElapsed(createdAtIso, finishedAtIso) {
+  if (!createdAtIso) return '00:00';
+  const start = Date.parse(createdAtIso);
+  if (Number.isNaN(start)) return '00:00';
+  const end = finishedAtIso ? Date.parse(finishedAtIso) : Date.now();
+  const secs = Math.max(0, Math.floor((end - start) / 1000));
+  const m = String(Math.floor(secs / 60)).padStart(2, '0');
+  const s = String(secs % 60).padStart(2, '0');
+  return `${m}:${s}`;
+}
+
+function inferStepIndex(job) {
+  const status = job?.status || 'queued';
+  const msg = (job?.stage_message || '').toLowerCase();
+  if (status === 'ready') return 4;
+  if (status === 'waiting_login') return 1;
+  if (msg.includes('baixando') || msg.includes('download') || msg.includes('render') || msg.includes('gerando vídeo') || msg.includes('gerando imagem') || msg.includes('aguardando')) {
+    return 3;
+  }
+  if (msg.includes('prompt') || msg.includes('enviando') || msg.includes('selecion')) {
+    return 2;
+  }
+  return status === 'generating' ? 2 : 1;
+}
+
+function updateStepsUI(job) {
+  const activeIdx = inferStepIndex(job);
+  els.step3Label.innerHTML = `<span class="step-num">3</span>${isImageJob(job) ? 'Gerar imagem' : 'Renderizar'}`;
+  els.steps.forEach((stepEl) => {
+    const idx = Number(stepEl.dataset.step);
+    stepEl.classList.remove('active', 'done');
+    if (job?.status === 'ready' || idx < activeIdx) {
+      stepEl.classList.add('done');
+    } else if (idx === activeIdx) {
+      stepEl.classList.add('active');
+    }
+  });
+}
+
+function stopPolling() {
+  if (pollTimer) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
+  if (tickTimer) {
+    clearInterval(tickTimer);
+    tickTimer = null;
+  }
+}
+
+function ensureTimers(job) {
+  const isActive = job && (job.status === 'queued' || job.status === 'generating' || job.status === 'waiting_login');
+  if (!isActive) {
+    stopPolling();
+    return;
+  }
+  if (!tickTimer) {
+    tickTimer = setInterval(() => {
+      if (currentJob) {
+        els.timer.textContent = formatElapsed(currentJob.created_at, currentJob.completed_at);
+      }
+    }, 1000);
+  }
+  if (!pollTimer && hostCaps?.serverTools) {
+    pollTimer = setInterval(() => {
+      if (currentJob?.job_id) {
+        refreshJobFromServer(currentJob.job_id, true);
+      }
+    }, 2500);
+  }
+}
+
+function base64ToUint8Array(b64) {
+  const bin = atob(b64);
+  const len = bin.length;
+  const out = new Uint8Array(len);
+  for (let i = 0; i < len; i++) {
+    out[i] = bin.charCodeAt(i);
+  }
+  return out;
+}
+
+async function loadMediaChunks(job) {
+  const hasMedia = Boolean(job?.has_media || job?.has_video || job?.has_image);
+  if (!job?.job_id || !hasMedia) return;
+
+  const isImg = isImageJob(job);
+  if (loadedMediaJobId === job.job_id && mediaBlobUrl) {
+    els.playerLoading.classList.add('hidden');
+    els.videoEl.classList.toggle('hidden', isImg);
+    els.imageEl.classList.toggle('hidden', !isImg);
+    els.zoomToolbar.classList.toggle('hidden', !isImg);
+    els.zoomHint.classList.toggle('hidden', !isImg);
+    els.zoomHint.classList.toggle('show-hint', isImg);
+    return;
+  }
+  if (isLoadingMedia) return;
+  if (!hostCaps?.serverTools) {
+    els.playerLoadingText.textContent = 'Servidor de tools indisponível nesta visualização.';
+    return;
+  }
+
+  isLoadingMedia = true;
+  els.playerLoading.classList.remove('hidden');
+  els.retryLoadBtn.classList.add('hidden');
+  els.videoEl.classList.add('hidden');
+  els.imageEl.classList.add('hidden');
+  els.zoomToolbar.classList.add('hidden');
+  els.zoomHint.classList.add('hidden');
+  els.playerProgressBar.style.width = '4%';
+  els.playerLoadingText.textContent = isImg ? 'Carregando imagem...' : 'Carregando vídeo...';
+
+  try {
+    const chunks = [];
+    let offset = 0;
+    let totalSize = job.file_size || 0;
+    let mimeType = job.mime_type || (isImg ? 'image/png' : 'video/mp4');
+    const chunkSize = 384 * 1024;
+
+    while (true) {
+      const res = await app.callServerTool({
+        name: 'app_get_media_chunk',
+        arguments: { job_id: job.job_id, offset, length: chunkSize },
+      });
+      const data = res?.structuredContent;
+      if (!data || data.error) {
+        throw new Error(data?.error || 'Não foi possível ler o arquivo de mídia.');
+      }
+      totalSize = data.total_size || totalSize;
+      mimeType = data.mime_type || mimeType;
+      if (data.chunk_base64) {
+        const bytes = base64ToUint8Array(data.chunk_base64);
+        chunks.push(bytes);
+        offset += bytes.byteLength;
+      }
+      const pct = totalSize > 0 ? Math.min(100, Math.round((offset / totalSize) * 100)) : 100;
+      els.playerProgressBar.style.width = `${pct}%`;
+      els.playerLoadingText.textContent = `${isImg ? 'Carregando imagem' : 'Carregando vídeo'}... ${pct}%`;
+
+      if (data.eof || !data.chunk_base64 || (totalSize > 0 && offset >= totalSize)) {
+        break;
+      }
+    }
+
+    const blob = new Blob(chunks, { type: mimeType });
+    if (mediaBlobUrl) URL.revokeObjectURL(mediaBlobUrl);
+    mediaBlobUrl = URL.createObjectURL(blob);
+    loadedMediaJobId = job.job_id;
+
+    if (isImg) {
+      els.imageEl.src = mediaBlobUrl;
+      els.imageEl.alt = job.title || 'Imagem gerada no Gemini';
+      resetZoom();
+      els.imageEl.classList.remove('hidden');
+      els.zoomToolbar.classList.remove('hidden');
+      els.zoomHint.classList.remove('hidden');
+      els.zoomHint.classList.add('show-hint');
+      els.videoEl.classList.add('hidden');
+      els.downloadBtn.textContent = 'Baixar imagem';
+      els.downloadBtn.download = job.filename || `gemini-image-${job.job_id}.png`;
+    } else {
+      els.videoEl.src = mediaBlobUrl;
+      els.videoEl.classList.remove('hidden');
+      els.imageEl.classList.add('hidden');
+      els.zoomToolbar.classList.add('hidden');
+      els.zoomHint.classList.add('hidden');
+      els.downloadBtn.textContent = 'Baixar MP4';
+      els.downloadBtn.download = job.filename || `gemini-video-${job.job_id}.mp4`;
+    }
+
+    els.downloadBtn.href = mediaBlobUrl;
+    els.downloadBtn.classList.remove('hidden');
+    els.playerLoading.classList.add('hidden');
+  } catch (err) {
+    els.playerLoadingText.textContent = `Falha ao carregar mídia: ${err?.message || err}`;
+    els.retryLoadBtn.classList.remove('hidden');
+  } finally {
+    isLoadingMedia = false;
+  }
+}
+
+async function refreshJobFromServer(jobId, silent = false) {
+  if (!hostCaps?.serverTools || !jobId) return;
+  try {
+    const res = await app.callServerTool({
+      name: 'app_get_job',
+      arguments: { job_id: jobId },
+    });
+    const job = res?.structuredContent?.job;
+    if (job) {
+      renderJob(job);
+      if (!silent) showToast('Status atualizado.');
+    }
+  } catch {
+    if (!silent) showToast('Erro ao consultar status.');
+  }
+}
+
+function renderJob(job) {
+  if (!job) return;
+  currentJob = job;
+
+  const isImg = isImageJob(job);
+  const status = job.status || 'queued';
+  els.brandIcon.classList.toggle('is-image', isImg);
+  els.iconVideo.classList.toggle('hidden', isImg);
+  els.iconImage.classList.toggle('hidden', !isImg);
+
+  els.title.textContent = job.title || (isImg ? 'Imagem do Gemini' : 'Vídeo do Gemini');
+
+  const originLabel = job.browser_used ? `Gemini (${job.browser_used})` : 'App do Gemini';
+  const metaParts = [originLabel, isImg ? 'Imagem' : 'Vídeo'];
+  if (isImg && job.width && job.height) {
+    metaParts.push(`${job.width}×${job.height}`);
+  } else if (job.aspect_ratio) {
+    metaParts.push(job.aspect_ratio);
+  }
+  if (!isImg && job.duration_seconds) metaParts.push(`${job.duration_seconds}s`);
+  if (job.file_size) metaParts.push(formatBytes(job.file_size));
+  els.subtitle.textContent = metaParts.join(' · ');
+
+  const statusLabels = {
+    queued: 'Na fila',
+    generating: isImg ? 'Gerando imagem' : 'Gerando no Gemini',
+    waiting_login: 'Aguardando login',
+    ready: 'Pronto',
+    error: 'Erro',
+  };
+
+  els.statusBadge.className = `badge badge-${status}`;
+  els.statusText.textContent = statusLabels[status] || status;
+  const isActive = status === 'queued' || status === 'generating' || status === 'waiting_login';
+  els.statusDot.classList.toggle('dot-pulse', isActive);
+
+  // Prompt
+  const promptStr = job.prompt || '';
+  els.promptText.textContent = promptStr || 'Sem prompt informado.';
+  els.togglePromptBtn.classList.toggle('hidden', promptStr.length < 180);
+  els.promptText.classList.toggle('clamped', !promptExpanded && promptStr.length >= 180);
+  els.togglePromptBtn.textContent = promptExpanded ? 'Recolher' : 'Ver tudo';
+
+  // Notes
+  if (job.notes) {
+    els.notesEl.textContent = job.notes;
+    els.notesEl.classList.remove('hidden');
+  } else {
+    els.notesEl.classList.add('hidden');
+  }
+
+  // Stage / Player / Error
+  els.stageBox.classList.toggle('hidden', !isActive);
+  els.playerWrap.classList.toggle('hidden', status !== 'ready');
+  if (status === 'error' && job.error_message) {
+    els.errorBox.textContent = job.error_message;
+    els.errorBox.classList.remove('hidden');
+  } else {
+    els.errorBox.classList.add('hidden');
+  }
+
+  if (isActive) {
+    els.stageMessage.textContent = job.stage_message || (isImg ? 'Gerando imagem no app do Gemini...' : 'Gerando vídeo no app do Gemini...');
+    els.stageSpinner.classList.toggle('hidden', status === 'waiting_login');
+    els.timer.textContent = formatElapsed(job.created_at, job.completed_at);
+    updateStepsUI(job);
+  }
+
+  // Action buttons gated on capabilities & state
+  const canMsg = Boolean(hostCaps?.message);
+  const canCtx = Boolean(hostCaps?.updateModelContext);
+  const canTools = Boolean(hostCaps?.serverTools);
+  const mediaUri = job.media_uri || job.image_uri || job.video_uri;
+
+  els.refreshBtn.classList.toggle('hidden', !isActive || !canTools);
+  els.openFileBtn.classList.toggle('hidden', !(status === 'ready' && mediaUri));
+  els.downloadBtn.classList.toggle('hidden', !(status === 'ready' && loadedMediaJobId === job.job_id && mediaBlobUrl));
+  els.variationBtn.classList.toggle('hidden', !(status === 'ready' && canMsg));
+  els.retryBtn.classList.toggle('hidden', !(status === 'error' && canMsg));
+  els.attachCtxBtn.classList.toggle('hidden', !(status === 'ready' && canCtx));
+
+  ensureTimers(job);
+
+  if (status === 'ready' && (job.has_media || job.has_video || job.has_image)) {
+    loadMediaChunks(job);
+  }
+}
+
+// UI event listeners — interactive zoom + drag pan for images
+els.zoomInBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  setZoom(zoomScale + 0.5);
+});
+
+els.zoomOutBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  setZoom(zoomScale - 0.5);
+});
+
+els.zoomResetBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  resetZoom();
+});
+
+els.imageEl.addEventListener('click', (e) => {
+  if (didDrag) {
+    didDrag = false;
+    return;
+  }
+  if (zoomScale <= 1) {
+    setZoom(2, e.clientX, e.clientY);
+  } else {
+    resetZoom();
+  }
+});
+
+els.playerWrap.addEventListener('pointerdown', (e) => {
+  if (zoomScale <= 1 || !currentJob || !isImageJob(currentJob)) return;
+  if (e.target.closest('.zoom-toolbar')) return;
+  isDragging = true;
+  didDrag = false;
+  dragStartX = e.clientX;
+  dragStartY = e.clientY;
+  dragOriginX = panX;
+  dragOriginY = panY;
+  els.playerWrap.classList.add('is-dragging');
+  try { els.playerWrap.setPointerCapture(e.pointerId); } catch {}
+});
+
+els.playerWrap.addEventListener('pointermove', (e) => {
+  if (!isDragging) return;
+  const dx = e.clientX - dragStartX;
+  const dy = e.clientY - dragStartY;
+  if (Math.abs(dx) > 4 || Math.abs(dy) > 4) didDrag = true;
+  panX = dragOriginX + dx;
+  panY = dragOriginY + dy;
+  applyZoomTransform();
+});
+
+function endDrag(e) {
+  if (!isDragging) return;
+  isDragging = false;
+  els.playerWrap.classList.remove('is-dragging');
+  try { els.playerWrap.releasePointerCapture(e.pointerId); } catch {}
+}
+
+els.playerWrap.addEventListener('pointerup', endDrag);
+els.playerWrap.addEventListener('pointercancel', endDrag);
+
+els.playerWrap.addEventListener('wheel', (e) => {
+  if (!currentJob || !isImageJob(currentJob) || els.imageEl.classList.contains('hidden')) return;
+  if (!e.ctrlKey && zoomScale <= 1) return;
+  e.preventDefault();
+  const delta = e.deltaY < 0 ? 0.25 : -0.25;
+  setZoom(zoomScale + delta, e.clientX, e.clientY);
+}, { passive: false });
+
+els.retryLoadBtn.addEventListener('click', () => {
+  if (currentJob) {
+    loadedMediaJobId = null;
+    loadMediaChunks(currentJob);
+  }
+});
+
+els.copyPromptBtn.addEventListener('click', async () => {
+  const txt = currentJob?.prompt || '';
+  if (!txt) return;
+  try {
+    await navigator.clipboard.writeText(txt);
+    showToast('Prompt copiado.');
+  } catch {
+    showToast('Não foi possível copiar.');
+  }
+});
+
+els.togglePromptBtn.addEventListener('click', () => {
+  promptExpanded = !promptExpanded;
+  if (currentJob) renderJob(currentJob);
+});
+
+els.refreshBtn.addEventListener('click', () => {
+  if (currentJob?.job_id) refreshJobFromServer(currentJob.job_id, false);
+});
+
+els.openFileBtn.addEventListener('click', async () => {
+  const uri = currentJob?.media_uri || currentJob?.image_uri || currentJob?.video_uri;
+  const path = currentJob?.media_path || currentJob?.image_path || currentJob?.video_path || '';
+  if (!uri) return;
+  try {
+    const res = await app.request(
+      {
+        method: 'com.google.antigravity/toggle-aux-pane',
+        params: { tabType: 'fileView', uri },
+      },
+      McpUiOpenLinkResultSchema,
+    );
+    if (res?.isError) {
+      showToast(`Salvo em: ${path}`);
+    }
+  } catch {
+    showToast(`Salvo em: ${path}`);
+  }
+});
+
+els.variationBtn.addEventListener('click', async () => {
+  if (!currentJob || !hostCaps?.message) return;
+  const kind = isImageJob(currentJob) ? 'imagem' : 'vídeo';
+  els.variationBtn.disabled = true;
+  try {
+    await app.sendMessage({
+      role: 'user',
+      content: [
+        {
+          type: 'text',
+          text: `Crie uma nova variação de ${kind} no app do Gemini baseada em "${currentJob.title || currentJob.job_id}" (job_id: ${currentJob.job_id}) com este prompt: ${currentJob.prompt}`,
+        },
+      ],
+    });
+    showToast('Pedido de variação enviado.');
+  } catch {
+    showToast('Não foi possível enviar mensagem.');
+  } finally {
+    els.variationBtn.disabled = false;
+  }
+});
+
+els.retryBtn.addEventListener('click', async () => {
+  if (!currentJob || !hostCaps?.message) return;
+  const kind = isImageJob(currentJob) ? 'a imagem' : 'o vídeo';
+  els.retryBtn.disabled = true;
+  try {
+    await app.sendMessage({
+      role: 'user',
+      content: [
+        {
+          type: 'text',
+          text: `Tente gerar novamente no app do Gemini ${kind} com o prompt: ${currentJob.prompt}`,
+        },
+      ],
+    });
+    showToast('Nova tentativa enviada.');
+  } catch {
+    showToast('Não foi possível enviar mensagem.');
+  } finally {
+    els.retryBtn.disabled = false;
+  }
+});
+
+els.attachCtxBtn.addEventListener('click', async () => {
+  if (!currentJob || !hostCaps?.updateModelContext) return;
+  const isImg = isImageJob(currentJob);
+  const labelPrefix = isImg ? 'Imagem' : 'Vídeo';
+  const filePath = currentJob.media_path || currentJob.image_path || currentJob.video_path || 'indisponível';
+  try {
+    await app.updateModelContext({
+      content: [
+        {
+          type: 'text',
+          text: `Referência de ${labelPrefix.toLowerCase()} gerado no Gemini:\n- job_id: ${currentJob.job_id}\n- tipo: ${currentJob.media_type}\n- título: ${currentJob.title}\n- arquivo: ${filePath}\n- prompt: ${currentJob.prompt}`,
+          _meta: {
+            'com.google.antigravity/ui': {
+              label: `${labelPrefix}: ${currentJob.title || currentJob.job_id}`,
+            },
+          },
+        },
+      ],
+    });
+    showToast(`${labelPrefix} anexado ao próximo prompt.`);
+  } catch {
+    showToast('Não foi possível anexar contexto.');
+  }
+});
+
+function applyHostCtx(ctx) {
+  if (!ctx) return;
+  if (ctx.theme) applyDocumentTheme(ctx.theme);
+  if (ctx.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
+}
+
+// Register handlers BEFORE connect()
+app.ontoolinput = ({ arguments: args }) => {
+  if (!args) return;
+  if (!currentJob) {
+    const looksImage = Boolean(args.use_image_tool !== undefined || args.wait_seconds !== undefined || args.image_path);
+    renderJob({
+      job_id: args.job_id || '',
+      media_type: looksImage ? 'image' : 'video',
+      title: args.title || (looksImage ? 'Imagem do Gemini' : 'Vídeo do Gemini'),
+      prompt: args.prompt || '',
+      aspect_ratio: args.aspect_ratio || (looksImage ? '1:1' : '16:9'),
+      status: 'generating',
+      stage_message: args.stage_message || 'Iniciando no app do Gemini...',
+      created_at: new Date().toISOString(),
+    });
+  }
+};
+
+app.ontoolresult = (result) => {
+  const job = result?.structuredContent?.job;
+  if (job) {
+    renderJob(job);
+    if (job.job_id && job.status !== 'ready' && hostCaps?.serverTools) {
+      refreshJobFromServer(job.job_id, true);
+    }
+  }
+};
+
+app.ontoolcancelled = () => {
+  stopPolling();
+  if (currentJob && currentJob.status !== 'ready') {
+    renderJob({
+      ...currentJob,
+      status: 'error',
+      error_message: 'Operação cancelada.',
+    });
+  }
+};
+
+app.onhostcontextchanged = (ctx) => applyHostCtx(ctx);
+
+await app.connect();
+hostCaps = app.getHostCapabilities() || {};
+applyHostCtx(app.getHostContext());
+
+if (currentJob) {
+  renderJob(currentJob);
+}
+  </script>
+</body>
+</html>

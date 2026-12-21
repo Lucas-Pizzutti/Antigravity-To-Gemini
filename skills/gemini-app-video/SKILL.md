@@ -38,10 +38,15 @@ preferidos do usuário e respeita o **cooldown mínimo de 15s** entre requisiç�
      pelo Gemini.
 
 4. **Aguarde e colete o vídeo pronto**
-   - Vídeos costumam levar de 1 a 3 minutos para renderizar.
-   - Aguarde ~30–45s e chame `gemini_collect_video(job_id=...)` — ela volta
-     automaticamente para a `chat_url` exata daquele job, baixa o `.mp4` e
-     renderiza o **card inline com player HTML5**.
+   - Vídeos demoram bem mais que imagens no app do Gemini (normalmente de
+     **3 a 6 minutos**, podendo passar disso com modelos/esforços maiores).
+   - Aguarde **~120–180s (2–3 min)** antes da primeira chamada a
+     `gemini_collect_video(job_id=...)` — ela volta automaticamente para a
+     `chat_url` exata daquele job, baixa o `.mp4` e renderiza o **card inline
+     com player HTML5**.
+   - Se ainda estiver em `generating` / `Pensando…`, faça novas tentativas em
+     intervalos de **60–90s** (por até **8–10 minutos** no total) antes de
+     considerar travado.
 
 ## Regras importantes
 

@@ -780,6 +780,67 @@ async def _select_model_and_effort(
     return result
 
 
+async def _find_and_click_tool_item(page: Any, keywords: tuple[str, ...]) -> dict[str, Any] | None:
+    items = page.locator('[role="menuitem"], [role="menuitemcheckbox"], .mat-mdc-menu-item')
+    count = await items.count()
+    for i in range(count):
+        target = items.nth(i)
+        try:
+            if not await target.is_visible():
+                continue
+            raw_txt = (await target.inner_text()).strip()
+        except Exception:
+            continue
+        low = raw_txt.lower()
+        if any(k in low for k in keywords):
+            label_text = " · ".join(line.strip() for line in raw_txt.splitlines() if line.strip())
+            try:
+                tag_disabled = await target.evaluate(
+                    "el => Boolean(el.disabled) || el.getAttribute('aria-disabled') === 'true'"
+                )
+            except Exception:
+                tag_disabled = False
+            is_disabled = (
+                bool(tag_disabled)
+                or "limite" in low
+                or "limit" in low
+            )
+            if is_disabled:
+                await page.keyboard.press("Escape")
+                return {"selected": False, "quota_limit": True, "label": label_text}
+            await target.click(timeout=5000)
+            await asyncio.sleep(0.7)
+            return {"selected": True, "quota_limit": False, "label": label_text}
+    return None
+
+
+async def _open_more_tools_submenu(page: Any) -> bool:
+    more_kws = ("mais ferramentas", "more tools")
+    items = page.locator('[role="menuitem"], [role="menuitemcheckbox"], .mat-mdc-menu-item, button')
+    count = await items.count()
+    for i in range(count):
+        el = items.nth(i)
+        try:
+            if not await el.is_visible():
+                continue
+            raw_txt = (await el.inner_text()).strip().lower()
+        except Exception:
+            continue
+        if any(k in raw_txt for k in more_kws):
+            try:
+                await el.hover(timeout=3000)
+                await asyncio.sleep(0.45)
+                return True
+            except Exception:
+                try:
+                    await el.click(timeout=3000)
+                    await asyncio.sleep(0.45)
+                    return True
+                except Exception:
+                    continue
+    return False
+
+
 async def _select_media_tool(page: Any, media_type: str) -> dict[str, Any]:
     if await _is_media_tool_already_active(page, media_type):
         return {"selected": True, "quota_limit": False, "label": "já ativo"}
@@ -799,29 +860,16 @@ async def _select_media_tool(page: Any, media_type: str) -> dict[str, Any]:
                     pass
         return {"selected": False, "quota_limit": False, "label": ""}
 
-    items = page.locator('[role="menuitem"], [role="menuitemcheckbox"], .mat-mdc-menu-item')
-    count = await items.count()
-    for i in range(count):
-        target = items.nth(i)
-        try:
-            raw_txt = (await target.inner_text()).strip()
-        except Exception:
-            continue
-        low = raw_txt.lower()
-        if any(k in low for k in keywords):
-            label_text = " · ".join(line.strip() for line in raw_txt.splitlines() if line.strip())
-            is_disabled = (
-                await target.is_disabled()
-                or (await target.get_attribute("aria-disabled")) == "true"
-                or "limite" in low
-                or "limit" in low
-            )
-            if is_disabled:
-                await page.keyboard.press("Escape")
-                return {"selected": False, "quota_limit": True, "label": label_text}
-            await target.click(timeout=5000)
-            await asyncio.sleep(0.7)
-            return {"selected": True, "quota_limit": False, "label": label_text}
+    # 1. Look at top-level '+' menu items
+    hit = await _find_and_click_tool_item(page, keywords)
+    if hit is not None:
+        return hit
+
+    # 2. Newer Gemini UI nests "Crie vídeos" under "Mais ferramentas" / "More tools"
+    if await _open_more_tools_submenu(page):
+        hit = await _find_and_click_tool_item(page, keywords)
+        if hit is not None:
+            return hit
 
     await page.keyboard.press("Escape")
     return {"selected": False, "quota_limit": False, "label": ""}

@@ -13,6 +13,7 @@ import asyncio
 import base64
 import json
 import os
+import re
 import shlex
 import socket
 import subprocess
@@ -1237,6 +1238,80 @@ async def poll_or_download_gemini_video(
             await browser.close()
 
 
+def _read_image_dimensions(data: bytes) -> tuple[int | None, int | None]:
+    """Reads (width, height) from PNG, JPEG, or WebP headers without external deps."""
+    import struct
+
+    try:
+        # PNG
+        if data[:8] == b"\x89PNG\r\n\x1a\n" and len(data) >= 24:
+            w, h = struct.unpack(">II", data[16:24])
+            return int(w), int(h)
+        # JPEG
+        if data[:2] == b"\xff\xd8":
+            i = 2
+            n = len(data)
+            while i < n - 9:
+                while i < n and data[i] == 0xFF:
+                    i += 1
+                if i >= n:
+                    break
+                marker = data[i]
+                i += 1
+                if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+                    h, w = struct.unpack(">HH", data[i + 3 : i + 7])
+                    return int(w), int(h)
+                if marker in (0xD8, 0xD9, 0x01) or (0xD0 <= marker <= 0xD7):
+                    continue
+                if i + 2 > n:
+                    break
+                seg_len = struct.unpack(">H", data[i : i + 2])[0]
+                i += seg_len
+        # WebP
+        if data[:4] == b"RIFF" and data[8:12] == b"WEBP" and len(data) >= 30:
+            fmt = data[12:16]
+            if fmt == b"VP8X" and len(data) >= 30:
+                w = 1 + int.from_bytes(data[24:27], "little")
+                h = 1 + int.from_bytes(data[27:30], "little")
+                return w, h
+            if fmt == b"VP8 " and len(data) >= 30:
+                w, h = struct.unpack("<HH", data[26:30])
+                return w & 0x3FFF, h & 0x3FFF
+            if fmt == b"VP8L" and len(data) >= 25:
+                bits = int.from_bytes(data[21:25], "little")
+                w = (bits & 0x3FFF) + 1
+                h = ((bits >> 14) & 0x3FFF) + 1
+                return w, h
+    except Exception:
+        pass
+    return None, None
+
+
+def _finalize_downloaded_image(
+    dest_dir: Path,
+    job_id: str,
+    dest: Path,
+    raw_data: bytes,
+    status: dict[str, Any],
+    message: str,
+) -> dict[str, Any]:
+    det_ext, mime = _detect_image_ext_and_mime(raw_data[:16])
+    if dest.suffix.lower() != det_ext:
+        fixed = (dest_dir / f"{job_id}{det_ext}").resolve()
+        dest.replace(fixed)
+        dest = fixed
+    w, h = _read_image_dimensions(raw_data)
+    return {
+        "state": "ready",
+        "image_path": str(dest),
+        "file_size": dest.stat().st_size,
+        "mime_type": mime,
+        "width": w or status.get("width") or None,
+        "height": h or status.get("height") or None,
+        "message": message,
+    }
+
+
 async def poll_or_download_gemini_image(
     dest_dir: Path,
     job_id: str,
@@ -1310,32 +1385,71 @@ async def poll_or_download_gemini_image(
             if status.get("imageCount", 0) > 0:
                 img_src = status.get("lastImageSrc", "")
 
-                # 1. Fastest & CORS-free: Playwright authenticated browser context request
-                if img_src and img_src.startswith(("http://", "https://")):
-                    try:
-                        resp = await page.context.request.get(img_src, timeout=20000)
-                        if resp.ok:
-                            raw = await resp.body()
-                            if _is_valid_image_bytes(raw):
-                                ct = resp.headers.get("content-type", "")
-                                ext, mime = _detect_image_ext_and_mime(raw, ct)
-                                dest = (dest_dir / f"{job_id}{ext}").resolve()
-                                dest.write_bytes(raw)
-                                return {
-                                    "state": "ready",
-                                    "image_path": str(dest),
-                                    "file_size": len(raw),
-                                    "mime_type": mime,
-                                    "width": status.get("width") or None,
-                                    "height": status.get("height") or None,
-                                    "message": "Imagem baixada do app do Gemini.",
-                                }
-                    except Exception:
-                        pass
-
-                # 2. Fallback: official Download button (excluding sidebar "Baixar app")
+                # Hover the latest generated image briefly in case Gemini only reveals action buttons on hover
                 last_resp = page.locator("model-response").last
                 dl_scope = last_resp if await last_resp.count() > 0 else page
+                try:
+                    imgs_in_resp = dl_scope.locator("img")
+                    img_cnt = await imgs_in_resp.count()
+                    for img_idx in range(img_cnt - 1, -1, -1):
+                        cand = imgs_in_resp.nth(img_idx)
+                        if await cand.is_visible():
+                            box = await cand.bounding_box()
+                            if box and box.get("width", 0) >= 200 and box.get("height", 0) >= 200:
+                                await cand.hover(timeout=3000)
+                                await page.wait_for_timeout(300)
+                                break
+                except Exception:
+                    pass
+
+                # 1. Preferred (current Gemini UI): "Mais opções" / "More options" menu -> "Baixar" / "Download"
+                more_btns = dl_scope.locator(
+                    'button[aria-label="Mais opções" i], button[aria-label="More options" i]'
+                )
+                more_count = await more_btns.count()
+                for m_idx in range(more_count - 1, -1, -1):
+                    more_btn = more_btns.nth(m_idx)
+                    try:
+                        if not await more_btn.is_visible():
+                            continue
+                        await more_btn.click(timeout=5000)
+                        await page.wait_for_timeout(350)
+                        dl_item = page.locator(
+                            '[role="menuitem"]'
+                        ).filter(has_text=re.compile(r"(baixar|fazer o download|download)", re.I)).first
+                        if await dl_item.count() > 0 and await dl_item.is_visible():
+                            item_txt = ((await dl_item.inner_text()) or "").lower()
+                            if "baixar app" not in item_txt and "download app" not in item_txt:
+                                async with page.expect_download(timeout=25000) as dl_info:
+                                    await dl_item.click(timeout=5000)
+                                dl = await dl_info.value
+                                suggested = dl.suggested_filename or f"{job_id}.jpg"
+                                ext = Path(suggested).suffix.lower()
+                                if ext not in {".png", ".jpg", ".jpeg", ".webp"}:
+                                    ext = ".jpg"
+                                dest = (dest_dir / f"{job_id}{ext}").resolve()
+                                await dl.save_as(str(dest))
+                                if dest.is_file():
+                                    raw_data = dest.read_bytes()
+                                    if _is_valid_image_bytes(raw_data):
+                                        return _finalize_downloaded_image(
+                                            dest_dir,
+                                            job_id,
+                                            dest,
+                                            raw_data,
+                                            status,
+                                            "Imagem baixada em resolução original do app do Gemini.",
+                                        )
+                        await page.keyboard.press("Escape")
+                        await page.wait_for_timeout(150)
+                    except Exception:
+                        try:
+                            await page.keyboard.press("Escape")
+                        except Exception:
+                            pass
+                        continue
+
+                # 2. Fallback (older Gemini UI): direct Download button (excluding sidebar "Baixar app")
                 dl_buttons = dl_scope.locator(
                     'button[aria-label*="Fazer o download" i], button[aria-label*="Download" i], button[aria-label*="Baixar imagem" i]'
                 )
@@ -1347,7 +1461,7 @@ async def poll_or_download_gemini_image(
                             txt = ((await btn.inner_text()) or "").lower()
                             if "baixar app" in txt or "download app" in txt:
                                 continue
-                            async with page.expect_download(timeout=12000) as dl_info:
+                            async with page.expect_download(timeout=20000) as dl_info:
                                 await btn.click(timeout=5000)
                             dl = await dl_info.value
                             suggested = dl.suggested_filename or f"{job_id}.png"
@@ -1356,24 +1470,49 @@ async def poll_or_download_gemini_image(
                                 ext = ".png"
                             dest = (dest_dir / f"{job_id}{ext}").resolve()
                             await dl.save_as(str(dest))
-                            if dest.is_file() and _is_valid_image_bytes(dest.read_bytes()):
-                                raw_head = dest.read_bytes()[:16]
-                                det_ext, mime = _detect_image_ext_and_mime(raw_head)
-                                if dest.suffix.lower() != det_ext:
-                                    fixed = (dest_dir / f"{job_id}{det_ext}").resolve()
-                                    dest.replace(fixed)
-                                    dest = fixed
-                                return {
-                                    "state": "ready",
-                                    "image_path": str(dest),
-                                    "file_size": dest.stat().st_size,
-                                    "mime_type": mime,
-                                    "width": status.get("width") or None,
-                                    "height": status.get("height") or None,
-                                    "message": "Imagem baixada em resolução original do app do Gemini.",
-                                }
+                            if dest.is_file():
+                                raw_data = dest.read_bytes()
+                                if _is_valid_image_bytes(raw_data):
+                                    return _finalize_downloaded_image(
+                                        dest_dir,
+                                        job_id,
+                                        dest,
+                                        raw_data,
+                                        status,
+                                        "Imagem baixada em resolução original do app do Gemini.",
+                                    )
                     except Exception:
                         continue
+
+                # 3. Fallback: Playwright authenticated browser context request (try =s0 before raw preview src)
+                if img_src and img_src.startswith(("http://", "https://")):
+                    candidate_urls = [img_src]
+                    if "googleusercontent.com" in img_src or "lh3.google.com" in img_src:
+                        base_url = img_src.split("=", 1)[0]
+                        if base_url != img_src:
+                            candidate_urls = [f"{base_url}=s0", img_src]
+                    for cand_url in candidate_urls:
+                        try:
+                            resp = await page.context.request.get(cand_url, timeout=20000)
+                            if resp.ok:
+                                raw = await resp.body()
+                                if _is_valid_image_bytes(raw):
+                                    ct = resp.headers.get("content-type", "")
+                                    ext, mime = _detect_image_ext_and_mime(raw, ct)
+                                    dest = (dest_dir / f"{job_id}{ext}").resolve()
+                                    dest.write_bytes(raw)
+                                    w, h = _read_image_dimensions(raw)
+                                    return {
+                                        "state": "ready",
+                                        "image_path": str(dest),
+                                        "file_size": len(raw),
+                                        "mime_type": mime,
+                                        "width": w or status.get("width") or None,
+                                        "height": h or status.get("height") or None,
+                                        "message": "Imagem baixada do app do Gemini (fallback).",
+                                    }
+                        except Exception:
+                            continue
 
                 # 3. Last fallback: data:/blob: URL fetch inside page
                 if img_src:

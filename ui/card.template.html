@@ -1192,6 +1192,40 @@ els.refreshBtn.addEventListener('click', () => {
   if (currentJob?.job_id) refreshJobFromServer(currentJob.job_id, false);
 });
 
+els.downloadBtn.addEventListener('click', async (e) => {
+  if (!currentJob?.job_id || !hostCaps?.serverTools) return;
+  e.preventDefault();
+  const prevLabel = els.downloadBtn.textContent;
+  els.downloadBtn.textContent = 'Salvando...';
+  els.downloadBtn.style.pointerEvents = 'none';
+  try {
+    const res = await app.callServerTool({
+      name: 'app_save_media_to_downloads',
+      arguments: { job_id: currentJob.job_id },
+    });
+    const data = res?.structuredContent;
+    if (!data || data.error) {
+      throw new Error(data?.error || 'Não foi possível salvar em Downloads.');
+    }
+    showToast(`Salvo em Downloads: ${data.filename}`);
+  } catch (err) {
+    if (mediaBlobUrl) {
+      const a = document.createElement('a');
+      a.href = mediaBlobUrl;
+      a.download = els.downloadBtn.download || `gemini-media-${currentJob.job_id}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      showToast('Download iniciado no navegador.');
+    } else {
+      showToast(`Erro ao baixar: ${err?.message || err}`);
+    }
+  } finally {
+    els.downloadBtn.textContent = prevLabel;
+    els.downloadBtn.style.pointerEvents = '';
+  }
+});
+
 els.openFileBtn.addEventListener('click', async () => {
   const uri = currentJob?.media_uri || currentJob?.image_uri || currentJob?.video_uri;
   const path = currentJob?.media_path || currentJob?.image_path || currentJob?.video_path || '';

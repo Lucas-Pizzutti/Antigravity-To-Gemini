@@ -877,6 +877,101 @@ def app_get_media_chunk(
     return _read_media_chunk(job_id=job_id, offset=offset, length=length)
 
 
+def _get_downloads_dir() -> Path:
+    if os.name == "nt":
+        try:
+            import winreg
+
+            key_path = r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders"
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key_path) as key:
+                raw_val, _ = winreg.QueryValueEx(key, "{374DE290-123F-4565-9164-39C4925E467B}")
+            expanded = os.path.expandvars(str(raw_val))
+            if expanded:
+                return Path(expanded)
+        except OSError:
+            pass
+    return Path.home() / "Downloads"
+
+
+def _sanitize_download_name(raw_name: str, fallback: str, suffix: str) -> str:
+    clean_suffix = suffix if suffix.startswith(".") else f".{suffix}" if suffix else ""
+    stem = raw_name or fallback
+    if clean_suffix and stem.lower().endswith(clean_suffix.lower()):
+        stem = stem[: -len(clean_suffix)]
+    stem = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', "-", stem).strip(" .-")
+    stem = re.sub(r"\s+", " ", stem)[:80] or fallback
+    return f"{stem}{clean_suffix}"
+
+
+def _unique_dest_path(directory: Path, filename: str) -> Path:
+    candidate = directory / filename
+    if not candidate.exists():
+        return candidate
+    stem = candidate.stem
+    suffix = candidate.suffix
+    for idx in range(1, 1000):
+        next_candidate = directory / f"{stem} ({idx}){suffix}"
+        if not next_candidate.exists():
+            return next_candidate
+    return directory / f"{stem}-{uuid.uuid4().hex[:6]}{suffix}"
+
+
+@mcp.tool(
+    name="app_save_media_to_downloads",
+    title="App: salvar mídia em Downloads",
+    description="App-only tool that copies a persisted media file directly into the user's Downloads folder.",
+    meta=APP_ONLY_META,
+    structured_output=False,
+)
+def app_save_media_to_downloads(job_id: str) -> CallToolResult:
+    try:
+        clean_id = _validate_job_id(job_id)
+    except ValueError as exc:
+        return _tool_result(str(exc), {"error": str(exc)}, is_error=True)
+
+    with _STORE_LOCK:
+        jobs = _load_jobs_unlocked()
+        job = jobs.get(clean_id)
+
+    raw_path = (job or {}).get("media_path") or (job or {}).get("image_path") or (job or {}).get("video_path")
+    if not job or not raw_path:
+        return _tool_result("Media unavailable", {"error": "Mídia não disponível para este job."}, is_error=True)
+
+    allowed_roots = [_videos_dir().resolve(), _images_dir().resolve()]
+    target = Path(raw_path).resolve()
+    if not any(_is_relative_to(target, root) for root in allowed_roots):
+        return _tool_result("Invalid path", {"error": "Caminho de mídia fora do diretório do plugin."}, is_error=True)
+
+    if not target.is_file():
+        return _tool_result("Missing file", {"error": "Arquivo de mídia não encontrado em disco."}, is_error=True)
+
+    downloads_dir = _get_downloads_dir()
+    try:
+        downloads_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        return _tool_result("Downloads error", {"error": f"Não foi possível acessar Downloads: {exc}"}, is_error=True)
+
+    is_img = (job.get("media_type") or "video") == "image"
+    default_fallback = f"gemini-{'image' if is_img else 'video'}-{clean_id}"
+    preferred = job.get("filename") or job.get("title") or default_fallback
+    dest_name = _sanitize_download_name(preferred, default_fallback, target.suffix or (".png" if is_img else ".mp4"))
+    dest = _unique_dest_path(downloads_dir, dest_name)
+
+    try:
+        shutil.copy2(target, dest)
+    except OSError as exc:
+        return _tool_result("Copy failed", {"error": f"Falha ao salvar arquivo: {exc}"}, is_error=True)
+
+    payload = {
+        "job_id": clean_id,
+        "filename": dest.name,
+        "saved_path": str(dest),
+        "directory": str(downloads_dir),
+        "file_size": dest.stat().st_size,
+    }
+    return _tool_result(f"Salvo em Downloads: {dest.name}", payload)
+
+
 @mcp.tool(
     name="launch_gemini_browser",
     title="Abrir navegador padrão para o Gemini",
